@@ -67,6 +67,7 @@ test('el ticket no conserva el bloqueo de direcciones retirado', t => {
   w.open = () => ({ document: { write: html => { printed = html; }, close() {} } });
   for (const name of ['orderSaleType', 'escapeHtml', 'orderDeliveryLabel', 'orderPriority', 'formatDate', 'orderPrepDate', 'orderRouteVehicle', 'dateTime', 'orderTicketDetail', 'orderDetail']) w[name] = () => 'Prueba';
   w.orderScheduledTime = () => '';
+  w.categoryForOrder = () => ({ value: 'meat' });
   w.printTicket({ number: 1, deliveryType: 'DELIVERY', addressValidation: { status: 'review' } });
   assert.doesNotMatch(printed, /No preparar ni despachar|DIRECCIÓN PENDIENTE/);
 });

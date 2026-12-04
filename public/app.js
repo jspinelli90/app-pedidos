@@ -1884,6 +1884,10 @@ function printTicket(order) {
     return;
   }
 
+  const ticketCategory = categoryForOrder(order).value;
+  const ticketHeading = ticketCategory === "essentials" ? "ESENCIALES"
+    : ticketCategory === "mixed" ? "MINORISTA - ESENCIALES" : orderSaleType(order).toUpperCase();
+
   ticket.document.write(`
     <!doctype html>
     <html lang="es">
@@ -1913,7 +1917,7 @@ function printTicket(order) {
       <body>
         <main class="ticket">
           <h1>Pedido</h1>
-          <p class="sale-type ${orderSaleType(order).toLowerCase()}">${escapeHtml(orderSaleType(order))}</p>
+          <p class="sale-type ${orderSaleType(order).toLowerCase()}">${escapeHtml(ticketHeading)}</p>
           <p class="number">#${order.number}</p>
           <div class="line"></div>
           <p class="row"><span class="label">Cliente:</span> ${escapeHtml(order.customer)}</p>
