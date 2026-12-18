@@ -1023,7 +1023,7 @@ function renderAvailability() {
     row.innerHTML = `
       <div>
         <strong>${escapeHtml(formatDate(item.date))}</strong>
-        <span class="availability-badge ${item.type === "CLOSED" ? "closed" : "no-delivery"}">${item.type === "CLOSED" ? "Local cerrado" : "Sin delivery"}</span>
+        <span class="availability-badge ${item.type === "CLOSED" ? "closed" : "no-delivery"}">${item.type === "CLOSED" ? "Local cerrado" : item.type === "NO_PICKUP" ? "Sin toma de pedidos para retiro" : "Sin delivery"}</span>
         ${item.note ? `<p>${escapeHtml(item.note)}</p>` : ""}
       </div>
       <button class="danger" type="button">Eliminar</button>

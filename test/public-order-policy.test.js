@@ -41,7 +41,7 @@ test("el formulario limita el calendario y explica cuando CABA no tiene fechas",
   assert.match(prepDate.validationMessage, /No hay fechas disponibles/);
 });
 
-test("a las 12 permite retiro para hoy pero no delivery", () => {
+test("a las 12 bloquea retiro y delivery para hoy", () => {
   const noonInBuenosAires = new Date("2026-08-12T15:00:00Z");
   const delivery = publicOrderDatePolicy("DELIVERY", noonInBuenosAires);
   const pickup = publicOrderDatePolicy("RETIRO", noonInBuenosAires);
@@ -49,9 +49,23 @@ test("a las 12 permite retiro para hoy pero no delivery", () => {
   assert.equal(delivery.afterCutoff, true);
   assert.equal(delivery.minDate, "2026-08-13");
   assert.equal(delivery.cutoffHour, 10);
-  assert.equal(pickup.afterCutoff, false);
-  assert.equal(pickup.minDate, "2026-08-12");
-  assert.equal(pickup.cutoffHour, 13);
+  assert.equal(pickup.afterCutoff, true);
+  assert.equal(pickup.minDate, "2026-08-13");
+  assert.equal(pickup.cutoffHour, 12);
+});
+
+test("retiro cierra exactamente a las 12 de lunes a viernes en Buenos Aires", () => {
+  for (const day of ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"]) {
+    const before = publicOrderDatePolicy("RETIRO", new Date(`${day}T14:59:59Z`));
+    assert.equal(before.cutoffHour, 12);
+    assert.equal(before.afterCutoff, false);
+    assert.equal(before.minDate, day);
+    for (const time of ["15:00:00", "15:00:01", "16:00:00"]) {
+      const after = publicOrderDatePolicy("RETIRO", new Date(`${day}T${time}Z`));
+      assert.equal(after.afterCutoff, true);
+      assert.ok(after.minDate > day);
+    }
+  }
 });
 
 test("despues de las 13 bloquea delivery y retiro para hoy", () => {
@@ -84,15 +98,18 @@ test("delivery cierra exactamente a las 10 todos los dias de Buenos Aires", () =
   assert.equal(cabaBefore.afterCutoff, false);
 });
 
-test("distingue cierre total de fecha sin delivery", () => {
+test("distingue cierre total, fecha sin delivery y fecha sin pedidos para retiro", () => {
   const exceptions = [
     { date: "2026-08-20", type: "CLOSED" },
-    { date: "2026-08-21", type: "NO_DELIVERY" }
+    { date: "2026-08-21", type: "NO_DELIVERY" },
+    { date: "2026-08-22", type: "NO_PICKUP" }
   ];
   assert.ok(isOrderDateUnavailable(exceptions, "2026-08-20", "RETIRO"));
   assert.ok(isOrderDateUnavailable(exceptions, "2026-08-20", "DELIVERY"));
   assert.equal(isOrderDateUnavailable(exceptions, "2026-08-21", "RETIRO"), null);
   assert.ok(isOrderDateUnavailable(exceptions, "2026-08-21", "DELIVERY"));
+  assert.ok(isOrderDateUnavailable(exceptions, "2026-08-22", "RETIRO"));
+  assert.equal(isOrderDateUnavailable(exceptions, "2026-08-22", "DELIVERY"), null);
 });
 
 
@@ -111,7 +128,7 @@ test("retiro del sábado cierra a las 8 de Buenos Aires y ofrece el lunes", () =
   assert.equal(delivery.minDate, "2026-09-26");
   const friday = publicOrderDatePolicy("RETIRO", new Date("2026-09-26T02:00:00Z"));
   assert.equal(friday.today, "2026-09-25");
-  assert.equal(friday.cutoffHour, 13);
+  assert.equal(friday.cutoffHour, 12);
   assert.equal(friday.minDate, "2026-09-26");
 });
 
@@ -119,7 +136,7 @@ test("la alternativa del navegador coincide con el servidor en el límite del s�
   const vm = require("node:vm"), fs = require("node:fs");
   const source = fs.readFileSync(require.resolve("../public/cliente.js"), "utf8");
   const policyCode = source.slice(source.indexOf("function localDatePolicy()"), source.indexOf("function applyDatePolicy("));
-  for (const timestamp of ["2026-09-26T02:00:00Z", "2026-09-26T10:59:59Z", "2026-09-26T11:00:00Z", "2026-09-26T16:00:00Z", "2026-11-06T12:59:59Z", "2026-11-06T13:00:00Z", "2026-11-07T12:59:59Z", "2026-11-07T13:00:00Z", "2026-11-24T12:59:59Z", "2026-11-24T13:00:00Z"]) {
+  for (const timestamp of ["2026-09-26T02:00:00Z", "2026-09-26T10:59:59Z", "2026-09-26T11:00:00Z", "2026-09-26T16:00:00Z", "2026-11-06T12:59:59Z", "2026-11-06T13:00:00Z", "2026-11-07T12:59:59Z", "2026-11-07T13:00:00Z", "2026-11-24T14:59:59Z", "2026-11-24T15:00:00Z"]) {
     for (const type of ["RETIRO", "DELIVERY"]) {
       const date = new Date(timestamp);
       class FixedDate extends Date { constructor(...args) { super(...(args.length ? args : [date.valueOf()])); } }

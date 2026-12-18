@@ -360,7 +360,11 @@ async function writeOrderAvailability(records) {
 
 function isOrderDateUnavailable(exceptions, date, deliveryType) {
   const normalizedType = normalizeDeliveryType(deliveryType);
-  return (exceptions || []).find(item => item.date === date && (item.type === "CLOSED" || (item.type === "NO_DELIVERY" && normalizedType === "DELIVERY"))) || null;
+  return (exceptions || []).find(item => item.date === date && (
+    item.type === "CLOSED" ||
+    (item.type === "NO_DELIVERY" && normalizedType === "DELIVERY") ||
+    (item.type === "NO_PICKUP" && normalizedType === "RETIRO")
+  )) || null;
 }
 
 async function publicOrderPolicyWithAvailability(deliveryType = "RETIRO", now = new Date(), deliveryZone = "REGULAR") {
@@ -374,7 +378,7 @@ async function publicOrderPolicyWithAvailability(deliveryType = "RETIRO", now = 
     ...policy,
     minDate,
     unavailableDates: exceptions
-      .filter(item => item.type === "CLOSED" || (item.type === "NO_DELIVERY" && policy.deliveryType === "DELIVERY"))
+      .filter(item => isOrderDateUnavailable([item], item.date, policy.deliveryType))
       .map(item => ({ date: item.date, type: item.type, note: item.note || "" }))
   };
 }
@@ -866,7 +870,7 @@ function publicOrderDatePolicy(deliveryType = "RETIRO", now = new Date(), delive
   const normalizedType = normalizeDeliveryType(deliveryType);
   const normalizedZone = deliveryZone === "CABA_VIERNES" ? "CABA_VIERNES" : "REGULAR";
   const isSaturday = new Date(`${today}T12:00:00Z`).getUTCDay() === 6;
-  const cutoffHour = normalizedType === "DELIVERY" ? 10 : isSaturday ? 8 : 13;
+  const cutoffHour = normalizedType === "DELIVERY" ? 10 : isSaturday ? 8 : 12;
   const afterCutoff = Number(parts.hour) >= cutoffHour;
   const regularMinDate = nextWorkingDate(afterCutoff ? addDaysToDate(today, 1) : today);
   return {
@@ -1246,7 +1250,7 @@ async function handleApiRequest(req, res) {
       const payload = await readBody(req);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanText(payload.date))) return sendJson(res, 400, { error: "Selecciona una fecha valida." });
       const date = payload.date;
-      const type = payload.type === "NO_DELIVERY" ? "NO_DELIVERY" : "CLOSED";
+      const type = ["NO_DELIVERY", "NO_PICKUP"].includes(payload.type) ? payload.type : "CLOSED";
       const records = await readOrderAvailability();
       const existing = records.find(item => item.date === date);
       const item = { id: existing?.id || cryptoId(), date, type, note: cleanText(payload.note).slice(0, 120), createdAt: existing?.createdAt || new Date().toISOString() };
@@ -1552,7 +1556,8 @@ async function handleApiRequest(req, res) {
       }
       const unavailable = isOrderDateUnavailable(await readOrderAvailability(), payload.prepDate, effectiveDeliveryType);
       if (unavailable) {
-        const reason = unavailable.type === "CLOSED" ? "El local permanecera cerrado" : "No habra delivery";
+        const reason = unavailable.type === "CLOSED" ? "El local permanecera cerrado"
+          : unavailable.type === "NO_PICKUP" ? "No se tomaran pedidos para retiro por el local" : "No habra delivery";
         return sendJson(res, 400, { error: `${reason} el ${payload.prepDate}${unavailable.note ? `: ${unavailable.note}` : "."}` });
       }
       if (cabaDelivery) {
