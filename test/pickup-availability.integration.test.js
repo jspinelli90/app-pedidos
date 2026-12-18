@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-test('sin toma de pedidos para retiro se guarda, bloquea clientes y conserva delivery', async t => {
+test('retiro y delivery se bloquean juntos por fecha y cada restricción se elimina por separado', async t => {
   const RealDate = Date;
   let now = '2026-12-21T12:00:00Z';
   global.Date = class extends RealDate {
@@ -49,17 +49,40 @@ test('sin toma de pedidos para retiro se guarda, bloquea clientes y conserva del
     assert.equal(delivery.status, 201, await delivery.text());
   }
 
-  // Changing the date's option keeps the existing replace-by-date behavior.
-  const changed = await save('NO_DELIVERY');
-  assert.equal(changed.id, exception.id);
+  const deliveryException = await save('NO_DELIVERY');
+  assert.notEqual(deliveryException.id, exception.id);
+  assert.equal((await save('NO_DELIVERY')).id, deliveryException.id);
+  const combined = await (await fetch(base + '/api/order-availability')).json();
+  assert.equal(combined.length, 2);
+  const stored = JSON.parse(fs.readFileSync(path.join(dataDir, 'order-availability.json'), 'utf8'));
+  assert.deepEqual(stored.map(item => item.type).sort(), ['NO_DELIVERY', 'NO_PICKUP']);
+  assert.equal((await policy('RETIRO')).unavailableDates[0].type, 'NO_PICKUP');
+  assert.equal((await policy('DELIVERY')).unavailableDates[0].type, 'NO_DELIVERY');
+  for (const saleType of ['Minorista', 'Mayorista']) {
+    for (const deliveryType of ['RETIRO', 'DELIVERY']) {
+      assert.equal((await submit({ deliveryType, saleType })).status, 400);
+    }
+  }
+
+  assert.ok((await fetch(`${base}/api/order-availability/${exception.id}`, { method: 'DELETE' })).ok);
   assert.equal((await policy('RETIRO')).unavailableDates.length, 0);
   assert.equal((await submit({ deliveryType: 'RETIRO' })).status, 201);
   assert.equal((await submit({ deliveryType: 'DELIVERY' })).status, 400);
-  await save('CLOSED');
+
+  const pickupAgain = await save('NO_PICKUP');
+  assert.ok((await fetch(`${base}/api/order-availability/${deliveryException.id}`, { method: 'DELETE' })).ok);
+  assert.equal((await policy('DELIVERY')).unavailableDates.length, 0);
+  assert.equal((await submit({ deliveryType: 'DELIVERY' })).status, 201);
+  assert.equal((await submit({ deliveryType: 'RETIRO' })).status, 400);
+
+  const closed = await save('CLOSED');
   for (const deliveryType of ['RETIRO', 'DELIVERY']) {
     assert.equal((await submit({ deliveryType })).status, 400);
   }
-  assert.ok((await fetch(`${base}/api/order-availability/${exception.id}`, { method: 'DELETE' })).ok);
+  assert.ok((await fetch(`${base}/api/order-availability/${closed.id}`, { method: 'DELETE' })).ok);
+  assert.equal((await submit({ deliveryType: 'RETIRO' })).status, 400);
+  assert.equal((await submit({ deliveryType: 'DELIVERY' })).status, 201);
+  await fetch(`${base}/api/order-availability/${pickupAgain.id}`, { method: 'DELETE' });
   assert.equal((await submit({ deliveryType: 'RETIRO' })).status, 201);
 
   const today = await save('NO_PICKUP', '2026-12-21');
