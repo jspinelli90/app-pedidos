@@ -1252,7 +1252,7 @@ async function handleApiRequest(req, res) {
       const date = payload.date;
       const type = ["NO_DELIVERY", "NO_PICKUP"].includes(payload.type) ? payload.type : "CLOSED";
       const records = await readOrderAvailability();
-      const existing = records.find(item => item.date === date);
+      const existing = records.find(item => item.date === date && item.type === type);
       const item = { id: existing?.id || cryptoId(), date, type, note: cleanText(payload.note).slice(0, 120), createdAt: existing?.createdAt || new Date().toISOString() };
       await writeOrderAvailability(existing ? records.map(current => current.id === existing.id ? item : current) : [...records, item]);
       return sendJson(res, existing ? 200 : 201, item);
