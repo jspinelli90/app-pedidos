@@ -41,26 +41,26 @@ test("el formulario limita el calendario y explica cuando CABA no tiene fechas",
   assert.match(prepDate.validationMessage, /No hay fechas disponibles/);
 });
 
-test("a las 12 bloquea retiro y delivery para hoy", () => {
-  const noonInBuenosAires = new Date("2026-08-12T15:00:00Z");
-  const delivery = publicOrderDatePolicy("DELIVERY", noonInBuenosAires);
-  const pickup = publicOrderDatePolicy("RETIRO", noonInBuenosAires);
+test("a las 10 bloquea retiro y delivery para hoy", () => {
+  const tenInBuenosAires = new Date("2026-08-12T13:00:00Z");
+  const delivery = publicOrderDatePolicy("DELIVERY", tenInBuenosAires);
+  const pickup = publicOrderDatePolicy("RETIRO", tenInBuenosAires);
 
   assert.equal(delivery.afterCutoff, true);
   assert.equal(delivery.minDate, "2026-08-13");
   assert.equal(delivery.cutoffHour, 10);
   assert.equal(pickup.afterCutoff, true);
   assert.equal(pickup.minDate, "2026-08-13");
-  assert.equal(pickup.cutoffHour, 12);
+  assert.equal(pickup.cutoffHour, 10);
 });
 
-test("retiro cierra exactamente a las 12 de lunes a viernes en Buenos Aires", () => {
+test("retiro cierra exactamente a las 10 de lunes a viernes en Buenos Aires", () => {
   for (const day of ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"]) {
-    const before = publicOrderDatePolicy("RETIRO", new Date(`${day}T14:59:59Z`));
-    assert.equal(before.cutoffHour, 12);
+    const before = publicOrderDatePolicy("RETIRO", new Date(`${day}T12:59:59Z`));
+    assert.equal(before.cutoffHour, 10);
     assert.equal(before.afterCutoff, false);
     assert.equal(before.minDate, day);
-    for (const time of ["15:00:00", "15:00:01", "16:00:00"]) {
+    for (const time of ["13:00:00", "13:00:01", "14:00:00"]) {
       const after = publicOrderDatePolicy("RETIRO", new Date(`${day}T${time}Z`));
       assert.equal(after.afterCutoff, true);
       assert.ok(after.minDate > day);
@@ -128,7 +128,7 @@ test("retiro del sábado cierra a las 8 de Buenos Aires y ofrece el lunes", () =
   assert.equal(delivery.minDate, "2026-09-26");
   const friday = publicOrderDatePolicy("RETIRO", new Date("2026-09-26T02:00:00Z"));
   assert.equal(friday.today, "2026-09-25");
-  assert.equal(friday.cutoffHour, 12);
+  assert.equal(friday.cutoffHour, 10);
   assert.equal(friday.minDate, "2026-09-26");
 });
 

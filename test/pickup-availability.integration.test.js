@@ -89,15 +89,17 @@ test('retiro y delivery se bloquean juntos por fecha y cada restricción se elim
   assert.equal((await policy('RETIRO')).minDate, '2026-12-22');
   assert.equal((await policy('DELIVERY')).minDate, '2026-12-21');
   await fetch(`${base}/api/order-availability/${today.id}`, { method: 'DELETE' });
-  now = '2026-12-21T14:59:59Z';
-  assert.equal((await submit({ deliveryType: 'RETIRO', prepDate: '2026-12-21' })).status, 201);
-  now = '2026-12-21T15:00:00Z';
+  now = '2026-12-21T12:59:59Z';
+  for (const saleType of ['Minorista', 'Mayorista']) {
+    assert.equal((await submit({ deliveryType: 'RETIRO', prepDate: '2026-12-21', saleType })).status, 201);
+  }
+  now = '2026-12-21T13:00:00Z';
   for (const saleType of ['Minorista', 'Mayorista']) {
     const blocked = await submit({ deliveryType: 'RETIRO', prepDate: '2026-12-21', saleType });
     assert.equal(blocked.status, 400);
     const body = await blocked.json();
-    assert.equal(body.cutoffHour, 12);
-    assert.match(body.error, /cerraron a las 12:00/);
+    assert.equal(body.cutoffHour, 10);
+    assert.match(body.error, /cerraron a las 10:00/);
     assert.equal((await submit({ deliveryType: 'RETIRO', saleType })).status, 201);
   }
 });
