@@ -196,7 +196,7 @@ function localDatePolicy() {
   const selectedType = deliveryType.value === "RETIRO" ? "RETIRO" : "DELIVERY";
   const cabaDelivery = isCabaDelivery();
   const isSaturday = new Date(`${today}T12:00:00Z`).getUTCDay() === 6;
-  const cutoffHour = selectedType === "DELIVERY" ? 10 : isSaturday ? 8 : 10;
+  const cutoffHour = today === "2026-12-30" ? 8 : selectedType === "DELIVERY" ? 10 : isSaturday ? 8 : 10;
   const afterCutoff = Number(parts.hour) >= cutoffHour;
   const regularMinDate = nextWorkingDate(afterCutoff ? addDays(today, 1) : today);
   const minDate = cabaDelivery ? nextFriday(today, !(isFriday(today) && afterCutoff)) : regularMinDate;
@@ -262,12 +262,22 @@ function setMessage(text, isError = false) {
   if (text) successBox.hidden = true;
 }
 
-function showSuccess(orderNumber, selectedDeliveryType, deliveryZone, addressValidation) {
-  const schedule = deliveryZone === "CABA_VIERNES"
+function fulfillmentSchedule(selectedDeliveryType, deliveryZone) {
+  if (localDatePolicy().today === "2026-12-30" && deliveryZone !== "CABA_VIERNES") {
+    const hours = selectedDeliveryType === "DELIVERY"
+      ? "Horario de entrega para delivery: de 11:00 a 15:00 hs."
+      : "Horario de retiro: de 6:00 a 13:00 hs.";
+    return `${hours} Solo hoy, 30/12/2026, los pedidos para el mismo día cierran a las 8:00 hs (hora de Buenos Aires).`;
+  }
+  return deliveryZone === "CABA_VIERNES"
     ? "Entrega CABA el viernes. Envío gratis desde $50.000; pedidos menores abonan $15.000."
     : selectedDeliveryType === "DELIVERY"
       ? "Horario de entrega para delivery: de 11:00 a 15:00 hs. Pedidos para el mismo día hasta las 10:00 hs todos los días."
     : "Horario de retiro: de 6:00 a 13:00 hs. De lunes a viernes, pedidos para retirar ese día hasta las 10:00 hs. Los sábados, hasta las 8:00 hs.";
+}
+
+function showSuccess(orderNumber, selectedDeliveryType, deliveryZone, addressValidation) {
+  const schedule = fulfillmentSchedule(selectedDeliveryType, deliveryZone);
   message.textContent = "";
   successBox.hidden = false;
   successBox.innerHTML = `
@@ -289,9 +299,7 @@ function updateAddressRequirement() {
   const cabaDelivery = isCabaDelivery();
   fulfillmentNoticeText.textContent = cabaDelivery
     ? "Delivery CABA los viernes. Pedidos hasta las 10:00 hs."
-    : regularDelivery
-      ? "Horario de entrega para delivery: de 11:00 a 15:00 hs. Pedidos para el mismo día hasta las 10:00 hs todos los días."
-    : "Horario de retiro: de 6:00 a 13:00 hs. De lunes a viernes, pedidos para retirar ese día hasta las 10:00 hs. Los sábados, hasta las 8:00 hs.";
+    : fulfillmentSchedule(deliveryType.value, "REGULAR");
   addressSection.hidden = !regularDelivery;
   cabaAddressSection.hidden = !cabaDelivery;
   address.required = regularDelivery;
