@@ -40,8 +40,8 @@ test('solo el 30/12/2026, retiro y delivery cierran a las 8 de Buenos Aires', as
       const policy = publicOrderDatePolicy(type, new Date());
       assert.deepEqual(JSON.parse(JSON.stringify(local)), policy);
       const exceptional = policy.today === '2026-12-30';
-      const saturdayPickup = policy.today === '2027-01-02' && type === 'RETIRO';
-      assert.equal(policy.cutoffHour, exceptional || saturdayPickup ? 8 : 10);
+      const newPickupSchedule = policy.today >= '2027-01-02' && type === 'RETIRO';
+      assert.equal(policy.cutoffHour, exceptional ? 8 : newPickupSchedule ? 11 : 10);
       vm.runInContext(scheduleCode, context);
       const schedule = vm.runInContext(`fulfillmentSchedule('${type}', 'REGULAR')`, context);
       if (exceptional) {

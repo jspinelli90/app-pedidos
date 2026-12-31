@@ -196,7 +196,7 @@ function localDatePolicy() {
   const selectedType = deliveryType.value === "RETIRO" ? "RETIRO" : "DELIVERY";
   const cabaDelivery = isCabaDelivery();
   const isSaturday = new Date(`${today}T12:00:00Z`).getUTCDay() === 6;
-  const cutoffHour = today === "2026-12-30" ? 8 : selectedType === "DELIVERY" ? 10 : isSaturday ? 8 : 10;
+  const cutoffHour = today === "2026-12-30" ? 8 : selectedType === "DELIVERY" ? 10 : today >= "2027-01-02" ? 11 : isSaturday ? 8 : 10;
   const afterCutoff = Number(parts.hour) >= cutoffHour;
   const regularMinDate = nextWorkingDate(afterCutoff ? addDays(today, 1) : today);
   const minDate = cabaDelivery ? nextFriday(today, !(isFriday(today) && afterCutoff)) : regularMinDate;
@@ -263,7 +263,8 @@ function setMessage(text, isError = false) {
 }
 
 function fulfillmentSchedule(selectedDeliveryType, deliveryZone) {
-  if (localDatePolicy().today === "2026-12-30" && deliveryZone !== "CABA_VIERNES") {
+  const today = localDatePolicy().today;
+  if (today === "2026-12-30" && deliveryZone !== "CABA_VIERNES") {
     const hours = selectedDeliveryType === "DELIVERY"
       ? "Horario de entrega para delivery: de 11:00 a 15:00 hs."
       : "Horario de retiro: de 6:00 a 13:00 hs.";
@@ -272,8 +273,10 @@ function fulfillmentSchedule(selectedDeliveryType, deliveryZone) {
   return deliveryZone === "CABA_VIERNES"
     ? "Entrega CABA el viernes. Envío gratis desde $50.000; pedidos menores abonan $15.000."
     : selectedDeliveryType === "DELIVERY"
-      ? "Horario de entrega para delivery: de 11:00 a 15:00 hs. Pedidos para el mismo día hasta las 10:00 hs todos los días."
-    : "Horario de retiro: de 6:00 a 13:00 hs. De lunes a viernes, pedidos para retirar ese día hasta las 10:00 hs. Los sábados, hasta las 8:00 hs.";
+      ? "Horario de entrega para delivery: de 11:00 a 15:00 hs. De lunes a sábados, pedidos para el mismo día hasta las 10:00 hs."
+    : today >= "2027-01-02"
+      ? "Horario de retiro: de 6:00 a 13:00 hs. De lunes a sábados, pedidos para retirar ese día hasta las 11:00 hs."
+      : "Horario de retiro: de 6:00 a 13:00 hs. De lunes a viernes, pedidos para retirar ese día hasta las 10:00 hs. Los sábados, hasta las 8:00 hs. A partir del 2/1/2027, de lunes a sábados hasta las 11:00 hs.";
 }
 
 function showSuccess(orderNumber, selectedDeliveryType, deliveryZone, addressValidation) {

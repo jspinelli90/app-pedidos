@@ -870,7 +870,7 @@ function publicOrderDatePolicy(deliveryType = "RETIRO", now = new Date(), delive
   const normalizedType = normalizeDeliveryType(deliveryType);
   const normalizedZone = deliveryZone === "CABA_VIERNES" ? "CABA_VIERNES" : "REGULAR";
   const isSaturday = new Date(`${today}T12:00:00Z`).getUTCDay() === 6;
-  const cutoffHour = today === "2026-12-30" ? 8 : normalizedType === "DELIVERY" ? 10 : isSaturday ? 8 : 10;
+  const cutoffHour = today === "2026-12-30" ? 8 : normalizedType === "DELIVERY" ? 10 : today >= "2027-01-02" ? 11 : isSaturday ? 8 : 10;
   const afterCutoff = Number(parts.hour) >= cutoffHour;
   const regularMinDate = nextWorkingDate(afterCutoff ? addDaysToDate(today, 1) : today);
   return {
